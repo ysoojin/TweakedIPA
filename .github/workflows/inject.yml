@@ -1,0 +1,58 @@
+name: Inject IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_source:
+        description: 'Decrypted IPA (repository path or direct HTTPS URL)'
+        required: true
+        type: string
+      tweak_sources:
+        description: 'DEB/DYLIB paths or direct HTTPS URLs (comma-separated)'
+        required: true
+        type: string
+      expected_bundle_id:
+        description: 'Optional expected app Bundle ID'
+        required: false
+        type: string
+      authorized:
+        description: 'I have permission to modify and distribute these files'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  inject:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Set up cyan
+        run: |
+          python -m pip install 'https://github.com/asdfzxcvbn/pyzule-rw/archive/740d3716dcd98c20c000f12cdb88f1f0b2a533a4.zip'
+          cyan --version
+      - name: Inject and validate IPA
+        env:
+          IPA_SOURCE: ${{ inputs.ipa_source }}
+          TWEAK_SOURCES: ${{ inputs.tweak_sources }}
+          EXPECTED_BUNDLE_ID: ${{ inputs.expected_bundle_id }}
+          AUTHORIZED: ${{ inputs.authorized }}
+        run: python scripts/inject.py
+      - name: Upload TweakedIPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TweakedIPA
+          path: output/Tweaked.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
